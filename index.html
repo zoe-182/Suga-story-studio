@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101729"><title>AI Story Studio</title>
+<style>
+:root{--bg:#0b1020;--card:#151e32;--line:#2b3853;--txt:#f1f4ff;--muted:#a6b1ca;--purple:#8878ff;--teal:#55d6c8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,Arial}header{padding:15px 18px;background:#111a2c;border-bottom:1px solid var(--line);font-weight:800;position:sticky;top:0;z-index:2}header b{color:var(--purple)}main{max-width:950px;margin:auto;padding:20px 14px 60px}.sub{color:var(--muted);margin-top:4px}.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px;margin:15px 0}h1{font-size:26px;margin:15px 0 0}h2{font-size:17px;margin:0 0 12px}label{display:block;color:#c4cde0;font-size:13px;margin:12px 0 6px}input,select,textarea{width:100%;background:#0d1629;border:1px solid var(--line);border-radius:9px;color:var(--txt);padding:11px;font:inherit}textarea{min-height:90px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}button{background:var(--purple);border:0;border-radius:10px;padding:11px 15px;color:white;font-weight:750;cursor:pointer;margin:7px 5px 0 0}button.alt{background:#26334e;border:1px solid #3b4b6d}button:disabled{opacity:.55}.hint,.status{font-size:12px;color:var(--muted);margin-top:9px}.scene{border:1px solid var(--line);border-radius:11px;padding:12px;margin:9px 0;background:#101a2e}.scenehead{display:flex;justify-content:space-between;gap:8px;align-items:center}.pill{font-size:11px;color:var(--teal)}.hidden{display:none}.error{color:#ff9b9b}.good{color:#73e0b4}#loading{color:var(--teal)}@media(max-width:520px){.row{grid-template-columns:1fr}h1{font-size:23px}}
+</style></head><body>
+<header>✦ <b>AI</b> STORY STUDIO <span style="float:right;font-size:11px;color:#a6b1ca">VERSI 2</span></header>
+<main><h1>Buat cerita jadi rancangan video</h1><p class="sub">Tulis ide cerita. AI akan menyusun naskah dan adegan yang bisa kamu edit satu per satu.</p>
+<section class="card"><h2>① Detail proyek</h2>
+<label>Judul cerita</label><input id="title" value="Legenda Danau Toba">
+<div class="row"><div><label>Genre</label><select id="genre"><option>Legenda Nusantara</option><option>Dongeng anak</option><option>Fantasi</option><option>Petualangan</option><option>Horor ringan</option></select></div><div><label>Gaya visual</label><select id="style"><option>Animasi 3D sinematik</option><option>Animasi 2D</option><option>Ilustrasi dongeng</option><option>Anime</option></select></div></div>
+<label>Ide atau ringkasan cerita</label><textarea id="idea">Seorang pemuda sederhana menemukan ikan ajaib yang berubah menjadi seorang perempuan. Mereka membangun keluarga, tetapi sebuah janji yang dilanggar membawa bencana.</textarea>
+<div class="row"><div><label>Jumlah adegan</label><select id="count"><option>5</option><option selected>8</option><option>10</option><option>12</option></select></div><div><label>Rasio video</label><select id="ratio"><option>16:9 YouTube</option><option>9:16 TikTok / Reels</option></select></div></div>
+<button id="generate" onclick="makeStory()">✨ Buat cerita & adegan dengan AI</button><div id="loading" class="status"></div><div id="msg" class="status"></div>
+</section>
+<section class="card"><h2>② Hasil cerita</h2><label>Sinopsis</label><textarea id="synopsis" placeholder="Sinopsis akan muncul di sini"></textarea><label>Naskah narator</label><textarea id="fullscript" placeholder="Naskah lengkap akan muncul di sini"></textarea><div class="hint">Kamu bisa mengedit teks hasil AI langsung di kotak ini.</div></section>
+<section class="card"><h2>③ Editor adegan</h2><div id="scenes"><p class="hint">Belum ada adegan. Buat cerita terlebih dahulu.</p></div><button class="alt" onclick="downloadProject()">⬇ Ekspor proyek JSON</button></section>
+<section class="card"><h2>④ Tahap produksi berikutnya</h2><p class="hint">Versi ini mengaktifkan penulisan cerita AI. Generator gambar, video bergerak, suara AI, dan render MP4 belum disambungkan. Fitur tersebut memerlukan layanan/model tambahan; kami tidak akan menampilkan tombol palsu seolah-olah sudah bekerja.</p><div class="row"><div><label>Format narasi browser</label><select id="voice"><option>Suara default perangkat</option></select></div><div><label>Kecepatan</label><select id="speed"><option value="0.9">Lambat</option><option value="1" selected>Normal</option><option value="1.1">Cepat</option></select></div></div><button class="alt" onclick="speak()">▶ Dengarkan narasi (suara HP)</button><button class="alt" onclick="speechSynthesis.cancel()">■ Berhenti</button></section>
+<p class="hint">Simpan proyek secara berkala dengan Ekspor JSON. API key disimpan di server hosting, bukan di halaman ini.</p></main>
+<script>
+let project={scenes:[]};
+const $=id=>document.getElementById(id);
+async function makeStory(){
+ const title=$('title').value.trim(),idea=$('idea').value.trim();
+ if(!title||!idea){$('msg').textContent='Isi judul dan ide cerita dahulu.';return}
+ $('generate').disabled=true;$('loading').textContent='AI sedang menyusun cerita…';$('msg').textContent='';
+ try{
+  const r=await fetch('/.netlify/functions/story',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,idea,genre:$('genre').value,style:$('style').value,count:Number($('count').value)})});
+  const data=await r.json();if(!r.ok)throw new Error(data.error||'Permintaan gagal.');
+  project={title,genre:$('genre').value,style:$('style').value,ratio:$('ratio').value,synopsis:data.synopsis,script:data.script,scenes:data.scenes||[]};
+  $('synopsis').value=data.synopsis||'';$('fullscript').value=data.script||'';renderScenes();$('msg').textContent='Berhasil! Edit setiap adegan di bawah.';$('msg').className='status good';
+ }catch(e){$('msg').textContent=e.message;$('msg').className='status error'}
+ finally{$('generate').disabled=false;$('loading').textContent=''}
+}
+function renderScenes(){
+ $('scenes').innerHTML='';
+ project.scenes.forEach((s,i)=>{
+ const d=document.createElement('div');d.className='scene';
+ d.innerHTML=`<div class="scenehead"><b>Adegan ${i+1}: ${esc(s.name||'')}</b><span class="pill">Dapat diedit</span></div>
+ <label>Visual / prompt gambar</label><textarea data-i="${i}" data-k="visual">${esc(s.visual||'')}</textarea>
+ <label>Narasi / dialog</label><textarea data-i="${i}" data-k="narration">${esc(s.narration||'')}</textarea>
+ <div class="row"><div><label>Durasi (detik)</label><input type="number" min="1" data-i="${i}" data-k="duration" value="${Number(s.duration)||8}"></div><div><label>Catatan kamera</label><input data-i="${i}" data-k="camera" value="${esc(s.camera||'')}"></div></div>`;
+ $('scenes').appendChild(d);
+ });
+ $('scenes').querySelectorAll('[data-i]').forEach(el=>el.addEventListener('input',()=>{let s=project.scenes[+el.dataset.i];s[el.dataset.k]=el.dataset.k==='duration'?Number(el.value):el.value}));
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function downloadProject(){project.synopsis=$('synopsis').value;project.script=$('fullscript').value;const blob=new Blob([JSON.stringify(project,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='proyek-ai-story.json';a.click();URL.revokeObjectURL(a.href)}
+function speak(){const t=$('fullscript').value;if(!t){alert('Belum ada narasi.');return}const u=new SpeechSynthesisUtterance(t);u.lang='id-ID';u.rate=Number($('speed').value);speechSynthesis.speak(u)}
+</script></body></html>
